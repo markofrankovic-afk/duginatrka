@@ -290,7 +290,7 @@ function loadImg(src){return new Promise(res=>{const im=new Image();im.onload=()
 function loadWorld(wi){const id=WORLDS[wi].id;if(IMG[id])return IMG[id].p;const m=META[id];const o=IMG[id]={ready:false};
   o.p=Promise.all([loadImg(m.sky),...m.layers.map(l=>loadImg(l.src)),loadImg(m.ground.src),loadImg(m.map),loadImg(m.mapg)]).then(a=>{o.sky=a[0];o.layers=m.layers.map((l,i)=>Object.assign({img:a[1+i]},l));o.ground=Object.assign({img:a[1+m.layers.length]},m.ground);o.map=a[2+m.layers.length];o.mapg=a[3+m.layers.length];o.ready=true;return o;});return o.p;}
 function W_(wi){const o=IMG[WORLDS[wi].id];return o&&o.ready?o:null;}
-function tiles(c,img,par,camX,y,h,mir,drift){const off=camX*par+drift;let k=Math.floor(off/TWL);let x=k*TWL-off;for(;x<W;x+=TWL,k++){if(mir&&(k&1)){c.save();c.translate(x+TWL,y);c.scale(-1,1);c.drawImage(img,0,0,TWL,h);c.restore();}else c.drawImage(img,x,y,TWL,h);}}
+function tiles(c,img,par,camX,y,h,mir,drift){const off=camX*par+drift;let k=Math.floor(off/TWL);let x=k*TWL-off;for(;x<W;x+=TWL,k++){if(mir&&(k&1)){c.save();c.translate(x+TWL,y);c.scale(-1,1);c.drawImage(img,-.6,0,TWL+1.2,h);c.restore();}else c.drawImage(img,x-.6,y,TWL+1.2,h);}}
 function drawBack(c,wi,camX,camY,t){const o=W_(wi);if(!o){c.fillStyle='#bfe3f2';c.fillRect(0,0,W,H);return;}
   const sy=Math.max(-camY,0);c.drawImage(o.sky,0,-40+sy*.04,W,H+80);
   for(const l of o.layers){if(!l.img)continue;const yy=l.y*H+(l.top0?0:sy*l.par*.7);const drift=(l.par<.05&&l.y<.4)?t*8:0;tiles(c,l.img,l.par,camX,yy,l.h*H,l.mir,drift);}}
@@ -495,7 +495,7 @@ function drawGround(c,x0,x1,Wd){const o=W_(L.wi);if(!o)return;const G=o.ground,g
   for(const s of L.ground){if(s[1]<x0-50||s[0]>x1+50)continue;const a=s[0],b=s[1];
     c.save();rr(c,a,top-200,b-a,1000,22);c.clip();
     c.fillStyle=G.fill;c.fillRect(Math.max(a,x0-10),top+gh-4,Math.min(b,x1+10)-Math.max(a,x0-10),400);
-    let k=Math.floor(Math.max(a,x0-10)/TWL);for(let x=k*TWL;x<Math.min(b,x1+10);x+=TWL,k++){if(G.mir&&(k&1)){c.save();c.translate(x+TWL,top);c.scale(-1,1);c.drawImage(G.img,0,0,TWL,gh);c.restore();}else c.drawImage(G.img,x,top,TWL,gh);}
+    let k=Math.floor(Math.max(a,x0-10)/TWL);for(let x=k*TWL;x<Math.min(b,x1+10);x+=TWL,k++){if(G.mir&&(k&1)){c.save();c.translate(x+TWL,top);c.scale(-1,1);c.drawImage(G.img,-.6,0,TWL+1.2,gh);c.restore();}else c.drawImage(G.img,x-.6,top,TWL+1.2,gh);}
     c.restore();
     // soft edge shading
     for(const ex of[a,b]){if(ex<x0-30||ex>x1+30)continue;const gr=c.createLinearGradient(ex,0,ex+(ex===a?24:-24),0);gr.addColorStop(0,'rgba(40,20,40,.35)');gr.addColorStop(1,'rgba(40,20,40,0)');c.fillStyle=gr;c.fillRect(ex===a?ex:ex-24,GY,24,300);}
@@ -554,17 +554,17 @@ void main(){vec2 q=vec2(v.x*W,(1.-v.y)*720.);vec3 b=texture(B,v).rgb;if(full>.5)
  float hg=smoothstep(-430.,20.,d);float k=fog.a*(hg*.55+hg*hg*n*1.15);k=min(k,.66);float sd=length((v-vec2(sun.x,1.-sun.y))*vec2(W/720.,1.));vec3 fc=mix(fog.rgb,ray.rgb,.45*exp(-sd*2.2));
  b=mix(b,fc,k);float ry=texture(R,v).r*ray.a;b=1.-(1.-b)*(1.-ray.rgb*ry);
  vec4 f=texture(F,v);float X=q.x+cam.x,g=gnd(X);if(g<.5&&wat<.5&&d>-30.)b*=mix(1.,.42,smoothstep(-30.,150.,d));
- if(d>-2.&&g>.5&&f.a>.95){ /* tlo: reljef iz ploče i iz crteža, sjaj i odraz */
+ if(d>0.&&g>.5&&f.a>.5){vec3 f0=f.rgb;float gw=smoothstep(.6,1.,f.a)*smoothstep(0.,9.,d); /* tlo: reljef iz ploče i iz crteža, sjaj i odraz */
   vec2 px=1.5/res;vec3 L=vec3(.3,.59,.11);float l0=dot(f.rgb,L),gx=dot(texture(F,v+vec2(px.x,0.)).rgb,L)-l0,gz=dot(texture(F,v-vec2(0.,px.y)).rgb,L)-l0;
   vec3 m=texture(N,vec2(X,q.y)*ts).rgb;vec2 nn=(m.rg-.5)*2.*rel-vec2(gx,gz)*2.2;vec3 nr=normalize(vec3(nn,1.));vec3 ld=normalize(vec3((sun.x*W-q.x)/720.,-.75,.62));float df=dot(nr,ld)/max(ld.z,.01);
   float ao=mix(1.,.72+.4*m.b,rel);vec3 a=f.rgb*ao*mix(1.,clamp(df,.45,1.5),.55*rel+.12);float sp=pow(max(dot(reflect(-ld,nr),normalize(vec3(0.,-.35,1.))),0.),26.);a+=ray.rgb*sp*.3*rel*(.4+l0);
   float e=exp(-max(d,0.)/70.);float rk=refK*e*smoothstep(-2.,10.,d);if(rk>.01){vec2 ru=vec2(q.x+nn.x*14.+sin(q.y*.35+t*1.4)*.8,gy-d*.95-3.+nn.y*10.);a=mix(a,scene(ru)*.92+.04,rk*(.55+.6*m.b));}
-  a*=mix(1.,.86,smoothstep(20.,150.,d));f.rgb=a;}
+  a*=mix(1.,.86,smoothstep(20.,150.,d));f.rgb=mix(f0,a,gw);}
  else if(wat>.5&&d>26.&&g<.5){ /* voda */
   float dy=d-26.;vec2 w=vec2(sin(X*.021+q.y*.11+t*1.5)+.6*sin(X*.05-t*2.1),sin(q.y*.23-t*2.6+X*.012));vec2 ru=vec2(q.x+w.x*(2.+dy*.09),gy+26.-dy*1.05+w.y*2.5);vec3 r=mix(texture(B,U(ru)).rgb,scene(ru),.85);float fr=.62-.32*smoothstep(0.,130.,dy);
   vec3 a=mix(f.rgb,r,fr);float gz=texture(Z,vec2(X*.006+t*.02,q.y*.02-t*.03)).b*texture(Z,vec2(X*.009-t*.025,q.y*.016)).b;a+=smoothstep(.34,.46,gz)*.4*exp(-dy/80.);a+=.35*exp(-dy*dy/9.);f=vec4(a,1.);}
  else if(f.a>.02){ /* rub lika uhvati svjetlo */
-  vec2 dr=normalize(vec2(sun.x-v.x,(1.-sun.y)-v.y)+1e-4)*vec2(1.,W/720.)*(2.6/W);float a1=texture(F,v+dr).a;float rim=clamp(f.a-a1,0.,1.);f.rgb+=ray.rgb*rim*.42*f.a;}
+  vec2 dr=normalize(vec2(sun.x-v.x,(1.-sun.y)-v.y)+1e-4)*vec2(1.,W/720.)*(2.2/W);float a1=(texture(F,v+dr).a+texture(F,v+dr*2.).a+texture(F,v+dr*3.).a)/3.;float rim=clamp(f.a-a1,0.,1.)*smoothstep(.5,1.,f.a);f.rgb+=ray.rgb*rim*.26;}
  vec3 c=b*(1.-f.a)+f.rgb;
  /* tanki pramen magle i ispred likova, uz samo tlo */
  float lo=exp(-pow((d+6.)/34.,2.));c=mix(c,fc,lo*fog.a*n*.42);o=vec4(c,1.);}`;
@@ -597,15 +597,15 @@ function init(){try{gl=gc.getContext('webgl2',{alpha:false,antialias:false,depth
     X.B=tex();X.F=tex();X.none=tex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));RT={};for(const k in DT)delete DT[k];return true;}catch(e){console.warn('sjaj',e);gl=null;return false;}}
 gc.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;use(false);});gc.addEventListener('webglcontextrestored',()=>{lost=false;if(init()){ok=true;use(lvl>0);}});
 function use(v){on=!!(v&&ok&&!lost);gc.style.display=on?'block':'none';}
-function setLvl(n){lvl=n;try{localStorage.setItem(KEY,String(n));}catch(e){}if(n>0&&!ok)ok=init();use(n>0);tm=tn=warm=0;label();}
+function setLvl(n){lvl=n;try{localStorage.setItem(KEY,String(n));}catch(e){}if(n>0&&!ok)ok=init();use(n>0);tm=tn=ts=warm=0;label();}
 function label(){document.querySelectorAll('.bFx').forEach(b=>{b.textContent=on?'✨ Lijepa slika':'⚡ Brza slika';b.classList.toggle('ez',on);});}
-let two=false,tm=0,tn=0,warm=0,lt=0;
+let two=false,tm=0,tn=0,ts=0,warm=0,lt=0;
 /* pozadina ide na svoje platno, likovi i staza na glavno (prozirno) */
 function start(){two=false;if(!on)return g;if(!bcv){bcv=document.createElement('canvas');bg=bcv.getContext('2d');}const k=lvl>1?.85:.6,w=Math.round(cv.width*k),h=Math.round(cv.height*k);if(bcv.width!==w||bcv.height!==h){bcv.width=w;bcv.height=h;}bg.setTransform(w/W,0,0,h/H,0,0);two=true;return bg;}
 function front(){if(!two)return g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.setTransform(S,0,0,S,0,0);return g;}
 function up(t,c){gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);}
 /* o: {wi,cx,cy,seg,pl,flat} */
-function draw(o){if(!on)return;try{const q=lvl>1?1:.7,w=Math.round(cv.width*q),h=Math.round(cv.height*q);if(gc.width!==w||gc.height!==h){gc.width=w;gc.height=h;}
+function draw(o){if(!on)return;try{const q=lvl>1?1:.85,w=Math.round(cv.width*q),h=Math.round(cv.height*q);if(gc.width!==w||gc.height!==h){gc.width=w;gc.height=h;}
     const flat=!two,wp=flat?FULL:WP[o.wi]||FULL,m=flat?null:o;gl.disable(gl.BLEND);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.activeTexture(gl.TEXTURE0);up(X.B,flat?cv:bcv);if(!flat)up(X.F,cv);
     const sun=wp.sun.slice();if(!flat&&o.wi===6)sun[1]=(95-o.cy*.03)/H;const qw=Math.max(8,w>>2),qh=Math.max(8,h>>2);const A=target('A',w,h),q1=target('q1',qw,qh),q2=target('q2',qw,qh),e1=target('e1',qw>>1,qh>>1),e2=target('e2',qw>>1,qh>>1),r1=target('r1',qw,qh),r2=target('r2',qw,qh);const su=[sun[0],1-sun[1]];
     pass(P.r1,r1,{A:{tex:X.B,u:0},s:su,a:w/h});pass(P.r2,r2,{A:{tex:r1.t,u:0},s:su});
@@ -619,7 +619,7 @@ function draw(o){if(!on)return;try{const q=lvl>1?1:.7,w=Math.round(cv.width*q),h
     pass(P.fin,null,{A:{tex:A.t,u:0},Q1:{tex:q1.t,u:1},Q2:{tex:e2.t,u:2},lo:wp.lo,hi:wp.hi,sat:wp.sat,con:wp.con,vig:wp.vig,bk:flat?.28:.46});tick(flat);}
   catch(e){console.warn('sjaj',e);ok=false;use(false);label();}}
 /* ako uređaj ne stiže, slika se sama pojednostavi */
-function tick(flat){const n=performance.now(),d=n-lt;lt=n;if(flat||d>400||document.hidden){warm=0;return;}warm+=d;if(warm<1800)return;tm+=d;tn++;if(tm>3500){const a=tm/tn;tm=tn=0;if(a>25)setLvl(lvl-1);}}
+function tick(flat){const n=performance.now(),d=n-lt;lt=n;if(flat||d>400||document.hidden){warm=0;return;}warm+=d;if(warm<1800)return;tm+=d;tn++;if(d>25)ts++;if(tm>4000){const a=ts/tn;tm=tn=ts=0;if(a>.55)setLvl(lvl-1);}}
 if(lvl>0){ok=init();use(ok);}
 return{flat(){two=false;},start,front,draw,label,setLvl,get on(){return on},get lvl(){return lvl},toggle(){setLvl(on?0:2);}};})();
 function render(){const Wd=WORLDS[L.wi];let c=FX.start();if(c===g)c.setTransform(S,0,0,S,0,0);if(!W_(L.wi)){c.fillStyle='#ffd3ec';c.fillRect(0,0,W,H);loadingTxt(c);FX.front();return;}
