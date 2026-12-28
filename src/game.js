@@ -363,11 +363,16 @@ function genLevel(wi,li){
 function platPos(p,t){if(!p.mv)return p;return{x:p.x+Math.sin(t*p.mv.sp+p.mv.ph)*p.mv.ax,y:p.y+Math.sin(t*p.mv.sp+p.mv.ph)*p.mv.ay,w:p.w};}
 
 // ---------- audio ----------
-let AC=null,master=null,musG=null;
-function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);musG=AC.createGain();musG.gain.value=save.music?.55:0;musG.connect(master);}catch(e){}}
+let AC=null,master=null,musG=null,musLP=null,musDk=null;
+function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);musG=AC.createGain();musG.gain.value=save.music?.55:0;musLP=AC.createBiquadFilter();musLP.type='lowpass';musLP.frequency.value=16000;musDk=AC.createGain();musG.connect(musLP);musLP.connect(musDk);musDk.connect(master);}catch(e){}}
 function tone(f,d,type='sine',v=.25,f2=0,dl=0,dest){if(!AC)return;const t=AC.currentTime+dl;const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v,t+.01);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn);gn.connect(dest||master);o.start(t);o.stop(t+d+.05);}
 let combo=0,comboT=0;
-function sfx(n){if(!AC)return;switch(n){
+/* kratka, blaga vibracija; tek nakon prvog dodira */
+let vibOn=true;try{vibOn=localStorage.getItem('dugina-trka-vibracija')!=='0';}catch(e){}
+const vibCan=()=>typeof navigator.vibrate==='function'&&matchMedia('(pointer:coarse)').matches;
+function buzz(p){if(!vibOn||!vibCan()||document.hidden)return;const u=navigator.userActivation;if(u&&!u.hasBeenActive)return;try{navigator.vibrate(p);}catch(e){}}
+const BZ={hurt:35,smash:16,star:[12,40,12],boing:18,slam:32,boost:22,win:[18,60,18,60,28]};
+function sfx(n){if(BZ[n]&&mode==='play'||n==='win')buzz(BZ[n]);if(!AC)return;switch(n){
   case 'jump':tone(420,.18,'triangle',.18,760);break;
   case 'jump2':tone(600,.2,'triangle',.16,1200);tone(900,.15,'sine',.08,1500,.05);break;
   case 'ring':{const f=880*Math.pow(2,Math.min(combo,12)/12);tone(f,.15,'sine',.16);tone(f*2,.1,'sine',.05,0,.03);break;}
@@ -401,7 +406,7 @@ function decode(ab){return new Promise((res,rej)=>{try{const p=AC.decodeAudioDat
 function getMus(n){if(!MBUF[n])MBUF[n]=fetch('a/'+n+'.mp3').then(r=>r.arrayBuffer()).then(decode).catch(()=>null);return MBUF[n];}
 function playMusic(n){if(!AC||n===musName)return;musName=n;getMus(n).then(buf=>{if(!buf||musName!==n)return;const old=musSrc;
   const gn=AC.createGain();gn.gain.value=0;gn.connect(musG);const src=AC.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=1.0;src.loopEnd=Math.min(buf.duration-.05,1.0+MUSL[n]);src.connect(gn);src.start();
-  const t=AC.currentTime;gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(1,t+1.2);musSrc={src,gn};
+  const t=AC.currentTime;gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(1,t+1.2);musSrc={src,gn,t0:t,q:MUSL[n]/256};/* 128 doba u petlji; q = pola dobe */
   if(old){old.gn.gain.cancelScheduledValues(t);old.gn.gain.setValueAtTime(old.gn.gain.value,t);old.gn.gain.linearRampToValueAtTime(0,t+.9);setTimeout(()=>{try{old.src.stop()}catch(e){}},1100);}});
   for(const k of WMUS)if(k!==n&&!MBUF[k]){setTimeout(()=>getMus(k),4000);break;}}
 function wantMusic(){if(!AC)return;if(mode==='play'||mode==='portal'||mode==='pause'||mode==='win')playMusic(WMUS[L?L.wi:0]);else playMusic('m0');}
@@ -619,7 +624,7 @@ function draw(o){if(!on)return;try{const q=lvl>1?1:.85,w=Math.round(cv.width*q),
     pass(P.fin,null,{A:{tex:A.t,u:0},Q1:{tex:q1.t,u:1},Q2:{tex:e2.t,u:2},lo:wp.lo,hi:wp.hi,sat:wp.sat,con:wp.con,vig:wp.vig,bk:flat?.28:.46});tick(flat);}
   catch(e){console.warn('sjaj',e);ok=false;use(false);label();}}
 /* ako uređaj ne stiže, slika se sama pojednostavi */
-function tick(flat){const n=performance.now(),d=n-lt;lt=n;if(flat||d>400||document.hidden){warm=0;return;}warm+=d;if(warm<1800)return;tm+=d;tn++;if(d>25)ts++;if(tm>4000){const a=ts/tn;tm=tn=ts=0;if(a>.55)setLvl(lvl-1);}}
+function tick(flat){const n=performance.now(),d=n-lt;lt=n;if(flat||d>400||document.hidden){warm=0;return;}warm+=d;if(warm<1800)return;tm+=d;tn++;if(d>25)ts++;if(tm>4000){const a=ts/tn;tm=tn=ts=0;if(a>.55){if(DRS>.75&&(devicePixelRatio||1)*DRS>1)setDrs(DRS>.9?.85:.7);else setLvl(lvl-1);warm=0;}}}
 if(lvl>0){ok=init();use(ok);}
 return{flat(){two=false;},start,front,draw,label,setLvl,get on(){return on},get lvl(){return lvl},toggle(){setLvl(on?0:2);}};})();
 function render(){const Wd=WORLDS[L.wi];let c=FX.start();if(c===g)c.setTransform(S,0,0,S,0,0);if(!W_(L.wi)){c.fillStyle='#ffd3ec';c.fillRect(0,0,W,H);loadingTxt(c);FX.front();return;}
@@ -658,7 +663,7 @@ function render(){const Wd=WORLDS[L.wi];let c=FX.start();if(c===g)c.setTransform
   // rainbow trail
   if(trail.length>2){for(let k=0;k<6;k++){c.beginPath();trail.forEach((q,i)=>{const y=q[1]-15+k*6;i?c.lineTo(q[0],y):c.moveTo(q[0],y);});{const a0=trail[0][0],a1=trail[trail.length-1][0];const gr=c.createLinearGradient(a0,0,Math.max(a0+1,a1),0),q=rgb(RAIN[k]);gr.addColorStop(0,`rgba(${q},0)`);gr.addColorStop(.45,`rgba(${q},.75)`);gr.addColorStop(1,`rgba(${q},.95)`);c.strokeStyle=gr;}c.lineWidth=6.8;c.lineCap='butt';c.lineJoin='round';c.stroke();}}
   // player
-  const p=PL;if(!(p.inv>0&&Math.floor(T*14)%2&&p.boost<=0)){c.save();c.translate(p.x,p.y);let sc=1;if(mode==='portal'){sc=Math.max(0,1-winT*.9);c.globalAlpha=sc;}c.scale(sc,sc);
+  const p=PL;if(!(p.inv>0&&Math.floor(T*14)%2&&p.boost<=0)){c.save();c.translate(p.x,p.y);let sc=1;if(mode==='portal'){sc=Math.max(0,1-winT*.9);c.globalAlpha=sc;}c.scale(sc*(1-SQ.q*.55),sc*(1+SQ.q));
     if(p.boost>0){const gr=c.createRadialGradient(0,-70,10,0,-70,110);gr.addColorStop(0,'rgba(255,255,255,.5)');gr.addColorStop(1,'rgba(255,200,240,0)');c.fillStyle=gr;c.fillRect(-110,-180,220,220);}
     if(p.flt>0||p.bub>0){ell(c,10,-80,90,90);c.fillStyle='rgba(200,230,255,.35)';c.fill();c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=3;c.stroke();}
     AMB=AMBS[L.wi];const zk=p.zk;if(zk==='cart'||zk==='slide'){c.rotate(p.onG?p.slope||0:Math.max(-.3,Math.min(.35,p.vy/2600)));}
@@ -970,7 +975,7 @@ function goalHud(){const G=L.goal,n=G.k==='hearts'?maxH():G.n,v=Math.min(goalNow
 
 const fxO=()=>({wi:L.wi,cx:camX,cy:camY,seg:L.ground,pl:[PL.x,PL.y]});
 function frame(now){const dt=Math.min(1/30,(now-last)/1000);last=now;
-  if(mode==='play'||mode==='portal'){if(W_(L.wi)&&!window.__freeze)update(dt*(save.easy?.8:1));render();FX.draw(fxO());}
+  if(mode==='play'||mode==='portal'){if(W_(L.wi)&&!window.__freeze){const d=dt*(save.easy?.8:1);update(d);sqTick(d);dayWatch();}render();FX.draw(fxO());}
   else if(mode==='map'){T+=dt;FX.flat();renderMap(dt);FX.draw({});}
   else if(mode==='end'){T+=dt;FX.flat();renderEnd(dt);FX.draw({});}
   else if(mode==='title'||mode==='story'||mode==='shop'){T+=dt;renderTitle(dt);FX.draw({wi:0,cx:T*300,cy:0,seg:[[-1e9,1e9]],pl:[-1e6,0]});}
@@ -1030,12 +1035,58 @@ on('eBack',()=>{mode='title';showScr('sTitle');});
 document.querySelectorAll('.bMus').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();setMusic(!save.music);}));
 $('hud').addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.stopPropagation();});
 
-function resize(){DPR=Math.min(2,devicePixelRatio||1);cv.width=Math.round(innerWidth*DPR);cv.height=Math.round(innerHeight*DPR);S=cv.height/H;W=cv.width/S;for(const k in SPR)delete SPR[k];MAP=null;
+let DRS=1;/* oštrina: smanji se prva kad zapne */
+function setDrs(v){DRS=v;resize();}
+function resize(){DPR=Math.min(2,devicePixelRatio||1)*DRS;cv.width=Math.round(innerWidth*DPR);cv.height=Math.round(innerHeight*DPR);S=cv.height/H;W=cv.width/S;for(const k in SPR)delete SPR[k];MAP=null;
   $('rot').classList.toggle('on',innerHeight>innerWidth*1.05);}
 addEventListener('resize',resize);
 document.querySelectorAll('.bFx').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();sfx('click');FX.toggle();say(FX.on?'Lijepa slika.':'Brza slika.');}));FX.label();
 document.querySelectorAll('.bEasy').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();sfx('click');setEasy(!save.easy);if(PL&&mode==='pause'){PL.hearts=save.easy?Math.min(5,PL.hearts+2):Math.min(3,PL.hearts);updHud();}say(save.easy?'Lagani način. Sporije je i imaš pet srca.':'Normalni način.');}));
 resize();setMusic(save.music);setEasy(save.easy);setVoice(save.voice!==0);updGift();showScr('sTitle');requestAnimationFrame(frame);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{MAP=null;});
-window.__dt={FX,frame:o=>FX.draw(o||fxO()),snap:()=>structuredClone({L,PL,T,jbuf,held,mode,winT,lvRings,camX,camY}),restore:o=>{const q=structuredClone(o);L=q.L;PL=q.PL;T=q.T;jbuf=q.jbuf;held=q.held;mode=q.mode;winT=q.winT;lvRings=q.lvRings;camX=q.camX;camY=q.camY;},press,release,drop,showEnd,startLevel,get PL(){return PL},get L(){return L},save,goMap,set mode(v){mode=v},get mode(){return mode},finishLevel,update,render,set T(v){T=v},openShop,store,openAlbum,drawUni,support,zoneAt,zoneY,mobPos,setEasy,goalOk,get held(){return held},get lvRings(){return lvRings},set xNow(f){xNow=f;XON=!!xYear();updGift();},UNIS};
+/* ================= Osjećaj igre, slojevi glazbe, dnevni zadatak, brojač ================= */
+/* sve ovo samo gleda što se događa; kretanje i razine ostaju potpuno isti */
+const SQ={q:0,v:0,on:1,vy:0,p:null};
+function sqTick(dt){const p=PL;if(!p)return;const s=SQ;if(s.p!==p){s.p=p;s.q=s.v=0;s.on=p.onG;s.vy=p.vy;}
+  if(p.vy<s.vy-330&&!p.onG){s.v+=3.6;if(mode==='play')dayHit('jump');}   /* odskok i skok u zraku */
+  if(p.onG&&!s.on&&s.vy>240){s.v-=Math.min(4.8,s.vy/230);if(s.vy>900)buzz(12);}   /* doskok */
+  s.on=p.onG;s.vy=p.vy;for(let i=0;i<2;i++){s.v+=(-s.q*230-s.v*17)*dt*.5;s.q+=s.v*dt*.5;}s.q=Math.max(-.16,Math.min(.16,s.q));}
+
+/* drugi sloj glazbe: bubnjići u ritmu pjesme kad je napeto, tišina i mekoća kad je mirno */
+const MX={g:null,nb:null,k:-1,src:null,lv:0};
+function mxInit(){const n=AC.sampleRate*.12|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let s=9;for(let i=0;i<n;i++){s=s*16807%2147483647;d[i]=s/1073741824-1;}MX.nb=b;MX.g=AC.createGain();MX.g.gain.value=0;MX.g.connect(musLP);}
+function mxHit(t,v,hz){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),q=AC.createGain();s.buffer=MX.nb;f.type='highpass';f.frequency.value=hz;q.gain.setValueAtTime(v,t);q.gain.exponentialRampToValueAtTime(.0005,t+.07);s.connect(f);f.connect(q);q.connect(MX.g);s.start(t);s.stop(t+.09);}
+function mxTom(t,v,f0,d){const o=AC.createOscillator(),q=AC.createGain();o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f0*.42,t+d*.7);q.gain.setValueAtTime(v,t);q.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(q);q.connect(MX.g);o.start(t);o.stop(t+d+.02);}
+function mxLevel(){if(mode!=='play'||!PL||!L)return 0;const p=PL;if(L.boss&&!L.boss.dead&&p.x>L.boss.x-1500)return 1;if(p.boost>0)return .95;if(p.zk==='fly'||p.zk==='cart'||p.zk==='slide')return .7;return p.x>L.end*.72?.45:0;}
+function mxTick(){if(!AC||AC.state!=='running'||!musLP)return;if(!MX.g)mxInit();const now=AC.currentTime,talk=TTS&&TTS.speaking,lv=mxLevel();MX.lv=lv;
+  musLP.frequency.setTargetAtTime(mode==='pause'?620:PL&&mode==='play'&&PL.bub>0?1300:16000,now,.18);musDk.gain.setTargetAtTime(talk?.42:1,now,talk?.1:.4);MX.g.gain.setTargetAtTime(lv,now,lv>MX.g.gain.value?.25:.7);
+  const m=musSrc;if(!save.music||!m||m.t0===undefined)return;if(MX.src!==m){MX.src=m;MX.k=Math.ceil((now-m.t0)/m.q);}if(MX.k*m.q+m.t0<now)MX.k=Math.ceil((now+.02-m.t0)/m.q);
+  const boss=L&&L.boss&&!L.boss.dead;let n=0;while(m.t0+MX.k*m.q<now+.3&&n++<16){const t=m.t0+MX.k*m.q,s=MX.k%8;MX.k++;if(lv<.05&&MX.g.gain.value<.02)continue;
+    if(boss){if(s===0||s===3||s===4)mxTom(t,s===3?.2:.34,s===4?120:96,.3);if(s%2===0)mxHit(t,.05,3000);}
+    else{if(s%4===0)mxTom(t,.24,150,.16);if(s===4)mxHit(t,.1,1500);mxHit(t,s%2?.03:.055,6000);}}}
+setInterval(()=>{try{mxTick();}catch(e){}},100);
+
+/* dnevni zadatak: broji se iz stanja igre, ništa se ne gubi ako se preskoči */
+const DAYT=[{id:'ring',e:'⭕',n:100,t:'Skupi 100 prstenova'},{id:'crate',e:'📦',n:4,t:'Razbij 4 kutije'},{id:'level',e:'🌈',n:1,t:'Završi jednu razinu'},{id:'jump',e:'☁️',n:40,t:'Skoči 40 puta'},{id:'star',e:'⭐',n:3,t:'Skupi 3 zvjezdice'},{id:'boost',e:'🚀',n:2,t:'Uhvati 2 dugina juriša'},{id:'stomp',e:'👟',n:4,t:'Skoči na 4 neprijatelja'}];
+const DAYG=60;let daySaid='';
+function dayNow(){const d=xNow(),k=xKey();if(!save.day||save.day.k!==k){const n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);save.day={k,i:(n*3)%DAYT.length,c:0,done:0};}return save.day;}
+function dayBtn(){const s=dayNow(),q=DAYT[s.i%DAYT.length];document.querySelectorAll('.bDay').forEach(b=>{b.innerHTML=s.done?'<span>☀️</span> ✔':`<span>${q.e}</span> ${Math.min(s.c,q.n)} / ${q.n}`;b.classList.toggle('ez',!!s.done);b.setAttribute('aria-label','Zadatak za danas: '+q.t);});}
+function dayHit(id,n=1){const s=dayNow(),q=DAYT[s.i%DAYT.length];if(s.done||q.id!==id||n<=0)return;s.c+=n;if(s.c<q.n)return;s.c=q.n;s.done=1;save.dayN=(save.dayN||0)+1;save.rings+=DAYG;store();
+  setTimeout(()=>{sfx('star');if(mode==='play')banner={t:'☀️ Zadatak za danas je gotov!',s:`+${DAYG} prstenova`,life:2.6,small:1};say(`Bravo! Zadatak za danas je gotov. Dobila si ${DAYG} prstenova.`);dayBtn();},mode==='portal'||mode==='win'?3600:300);}
+const DW={L:null};function dayWatch(){if(!L||(mode!=='play'&&mode!=='portal'))return;const w=DW,st=L.stars.reduce((a,s)=>a+(s.got?1:0),0),bo=L.boosts.reduce((a,b)=>a+(b.used?1:0),0);if(w.L!==L){w.L=L;w.r=lvRings;w.c=L.cnt.crates;w.k=L.cnt.stomp;w.s=st;w.b=bo;return;}
+  if(lvRings>w.r)dayHit('ring',lvRings-w.r);if(L.cnt.crates>w.c)dayHit('crate',L.cnt.crates-w.c);if(L.cnt.stomp>w.k)dayHit('stomp',L.cnt.stomp-w.k);if(st>w.s)dayHit('star',st-w.s);if(bo>w.b)dayHit('boost',bo-w.b);w.r=lvRings;w.c=L.cnt.crates;w.k=L.cnt.stomp;w.s=st;w.b=bo;}
+function daySay(auto){const s=dayNow(),q=DAYT[s.i%DAYT.length];if(auto&&(s.done||daySaid===s.k))return;daySaid=s.k;const m=s.done?'Današnji zadatak je gotov. Sutra te čeka novi!':s.c?`Zadatak za danas: ${q.t}. Imaš ${s.c} od ${q.n}.`:`Zadatak za danas: ${q.t}.`;say(m);}
+document.querySelectorAll('.bDay').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();sfx('click');daySay();b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop');}));
+{const _m=goMap;goMap=function(){_m();store();dayBtn();setTimeout(()=>{if(mode==='map'&&!(TTS&&TTS.speaking))daySay(1);},2600);};}
+{const _f=finishLevel;finishLevel=function(){dayWatch();dayHit('level');_f();};}
+
+/* vibracija i brojač */
+function vibLabel(){document.querySelectorAll('.bVib').forEach(b=>{b.textContent=vibOn?'📳 Vibracija':'📴 Vibracija';b.classList.toggle('ez',vibOn);b.style.display=vibCan()?'':'none';});}
+document.querySelectorAll('.bVib').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();vibOn=!vibOn;try{localStorage.setItem('dugina-trka-vibracija',vibOn?'1':'0');}catch(_){}buzz(30);sfx('click');vibLabel();say(vibOn?'Vibracija je uključena.':'Vibracija je isključena.');}));vibLabel();
+let fpsOn=false,fT=0,fN=0,fW=0,fL=0;try{fpsOn=localStorage.getItem('dugina-trka-fps')==='1';}catch(e){}
+function fpsLoop(n){const e=$('fps');if(!fpsOn){e.style.display='none';return;}if(fL){const d=n-fL;fT+=d;fN++;fW=Math.max(fW,d);if(fT>=700){e.style.display='block';e.textContent=`${Math.round(fN*1000/fT)} FPS · najduže ${Math.round(fW)} ms · oštrina ${Math.round(DRS*100)} % · razina ${FX.on?FX.lvl:0}`;fT=fN=fW=0;}}fL=n;requestAnimationFrame(fpsLoop);}
+function setFps(on){fpsOn=on;fL=fT=fN=fW=0;try{localStorage.setItem('dugina-trka-fps',on?'1':'0');}catch(e){}document.querySelectorAll('.bFps').forEach(b=>b.classList.toggle('ez',on));requestAnimationFrame(fpsLoop);}
+document.querySelectorAll('.bFps').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audio();sfx('click');setFps(!fpsOn);}));setFps(fpsOn);dayBtn();
+
+window.__dt={SQ,sqTick,dayWatch,dayHit,dayNow,DAYT,MX,mxLevel,get DRS(){return DRS},setDrs,buzz,get AC(){return AC},audio,get musSrc(){return musSrc},FX,frame:o=>FX.draw(o||fxO()),snap:()=>structuredClone({L,PL,T,jbuf,held,mode,winT,lvRings,camX,camY}),restore:o=>{const q=structuredClone(o);L=q.L;PL=q.PL;T=q.T;jbuf=q.jbuf;held=q.held;mode=q.mode;winT=q.winT;lvRings=q.lvRings;camX=q.camX;camY=q.camY;},press,release,drop,showEnd,startLevel,get PL(){return PL},get L(){return L},save,goMap,set mode(v){mode=v},get mode(){return mode},finishLevel,update,render,set T(v){T=v},openShop,store,openAlbum,drawUni,support,zoneAt,zoneY,mobPos,setEasy,goalOk,get held(){return held},get lvRings(){return lvRings},set xNow(f){xNow=f;XON=!!xYear();updGift();},UNIS};
 })();
